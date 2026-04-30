@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Météo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f5f4f0;
+      --surface:  #ffffff;
+      --surface2: #eeede9;
+      --border:   rgba(0,0,0,0.10);
+      --border2:  rgba(0,0,0,0.18);
+      --text:     #1a1917;
+      --text2:    #6b6a66;
+      --text3:    #a09f9a;
+      --radius-md: 8px;
+      --radius-lg: 14px;
+      --blue:     #378ADD;
+      --amber:    #BA7517;
+      --coral:    #D85A30;
+      --teal:     #1D9E75;
+      --pink:     #D4537E;
+      --red:      #E24B4A;
+      --green:    #639922;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:       #1a1917;
+        --surface:  #242320;
+        --surface2: #2e2d2a;
+        --border:   rgba(255,255,255,0.10);
+        --border2:  rgba(255,255,255,0.18);
+        --text:     #f0ede8;
+        --text2:    #9e9d98;
+        --text3:    #6b6a66;
+      }
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 0.5px solid var(--border2);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .topbar-logo {
+      font-family: 'Fraunces', serif;
+      font-size: 20px;
+      font-weight: 300;
+      font-style: italic;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .topbar-logo span { color: var(--blue); }
+
+    .search-wrap {
+      flex: 1;
+      max-width: 400px;
+      position: relative;
+    }
+
+    .search-wrap input {
+      width: 100%;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      padding: 8px 40px 8px 14px;
+      background: var(--surface2);
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-wrap input:focus { border-color: var(--blue); }
+
+    .search-wrap button {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--text2);
+      padding: 2px;
+      transition: color 0.15s;
+    }
+
+    .search-wrap button:hover { color: var(--blue); }
+
+    .clock {
+      font-size: 12px;
+      color: var(--text3);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* ── LOADING / ERROR ── */
+    .loading {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text2);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+
+    .loader {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      background: #fcebeb;
+      color: #a32d2d;
+      border: 0.5px solid #f09595;
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .metric-card {
+      background: var(--surface2);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text3);
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .metric-unit {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text2);
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 5px;
+    }
+
+    /* ── GRID LAYOUTS ── */
+    .grid-header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      margin-bottom: 16px;
+      align-items: start;
+    }
+
+    .grid-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .grid-charts {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 700px) {
+      .grid-charts, .grid-bottom { grid-template-columns: 1fr; }
+      .grid-header { grid-template-columns: 1fr; }
+    }
+
+    /* ── HEADER CARD ── */
+    .city-name {
+      font-family: 'Fraunces', serif;
+      font-size: 36px;
+      font-weight: 300;
+      font-style: italic;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .city-sub {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text3);
+      margin-top: 6px;
+    }
+
+    .coords {
+      font-size: 10px;
+      color: var(--text3);
+      margin-top: 3px;
+    }
+
+    .temp-display {
+      text-align: right;
+    }
+
+    .temp-main {
+      font-family: 'Fraunces', serif;
+      font-size: 64px;
+      font-weight: 300;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .weather-desc {
+      font-size: 12px;
+      color: var(--text2);
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    /* ── SECTION TITLE ── */
+    .section-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.10em;
+      color: var(--text3);
+      margin-bottom: 14px;
+    }
+
+    /* ── BAR ── */
+    .bar-track {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+
+    /* ── UV SCALE ── */
+    .uv-scale {
+      display: flex;
+      gap: 3px;
+      margin-top: 10px;
+    }
+
+    .uv-box {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    /* ── HOURLY ── */
+    .hourly-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border2) transparent;
+    }
+
+    .hour-item {
+      min-width: 60px;
+      background: var(--surface2);
+      border-radius: var(--radius-md);
+      padding: 10px 8px;
+      text-align: center;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+
+    .hour-item:hover { background: var(--border); }
+    .hour-item.now { border: 1px solid var(--blue); }
+
+    .hour-time { font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+    .hour-icon { font-size: 18px; display: block; margin: 4px 0; }
+    .hour-temp { font-size: 13px; font-weight: 500; color: var(--text); }
+    .hour-rain { font-size: 10px; color: var(--blue); margin-top: 2px; min-height: 14px; }
+
+    /* ── DAILY ── */
+    .daily-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .daily-row:last-child { border-bottom: none; }
+
+    .daily-day { font-size: 12px; color: var(--text2); width: 32px; flex-shrink: 0; }
+    .daily-icon { font-size: 16px; width: 22px; text-align: center; }
+
+    .daily-range {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .daily-min { color: var(--text3); min-width: 28px; }
+    .daily-max { color: var(--text); font-weight: 500; min-width: 28px; text-align: right; }
+
+    .daily-bar-track {
+      flex: 1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .daily-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(to right, var(--blue), var(--coral));
+    }
+
+    .daily-extras {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      min-width: 50px;
+    }
+
+    .daily-rain { font-size: 10px; color: var(--blue); }
+    .daily-wind { font-size: 10px; color: var(--text3); }
+
+    /* ── SUN ROW ── */
+    .sun-row {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 12px;
+    }
+
+    .sun-item { text-align: center; }
+    .sun-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); }
+    .sun-val { font-size: 16px; font-weight: 500; color: var(--text); margin-top: 4px; }
+
+    /* ── WIND COMPASS ── */
+    .compass-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 12px;
+    }
+
+    .compass {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      border: 0.5px solid var(--border2);
+      border-radius: 50%;
+    }
+
+    .compass-labels span {
+      position: absolute;
+      font-size: 9px;
+      color: var(--text3);
+      letter-spacing: 0.04em;
+    }
+
+    .compass-n { top: 4px; left: 50%; transform: translateX(-50%); }
+    .compass-s { bottom: 4px; left: 50%; transform: translateX(-50%); }
+    .compass-e { right: 5px; top: 50%; transform: translateY(-50%); }
+    .compass-o { left: 5px; top: 50%; transform: translateY(-50%); }
+
+    .compass-arrow {
+      position: absolute;
+      left: 50%;
+      bottom: 50%;
+      width: 2px;
+      height: 28px;
+      margin-left: -1px;
+      background: var(--text);
+      border-radius: 1px;
+      transform-origin: 50% 100%;
+    }
+
+    .compass-arrow::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 8px solid var(--coral);
+    }
+
+    .compass-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border2);
+      border-radius: 50%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* ── AI INSIGHTS ── */
+    .ai-text {
+      font-family: 'Fraunces', serif;
+      font-size: 15px;
+      font-weight: 300;
+      font-style: italic;
+      color: var(--text2);
+      line-height: 1.7;
+    }
+
+    .ai-loading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text3);
+    }
+
+    .dot { animation: blink 1.2s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+    /* ── CHART CANVAS ── */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 200px;
+    }
+
+    .chart-wrap-tall {
+      position: relative;
+      width: 100%;
+      height: 260px;
+    }
+
+    /* ── BADGE ── */
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 100px;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-blue   { background: #E6F1FB; color: #185FA5; }
+    .badge-green  { background: #EAF3DE; color: #3B6D11; }
+    .badge-amber  { background: #FAEEDA; color: #854F0B; }
+    .badge-coral  { background: #FAECE7; color: #993C1D; }
+    .badge-red    { background: #FCEBEB; color: #A32D2D; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 11px;
+      color: var(--text3);
+      border-top: 0.5px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<div class="topbar">
+  <div class="topbar-logo">météo<span>.</span>ai</div>
+  <div class="search-wrap">
+    <input type="text" id="city-input" placeholder="Rechercher une ville..." value="Paris" />
+    <button onclick="searchCity()" title="Rechercher">🔍</button>
+  </div>
+  <div class="clock" id="clock">--:--:--</div>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="container">
+  <div id="error-zone"></div>
+  <div id="content">
+    <div class="loading">
+      <div class="loader"></div><br/>
+      Chargement des données météo...
+    </div>
+  </div>
+</div>
+
+<footer>
+  Données : <strong>Open-Meteo</strong> (open source) · Réalisé par <strong>ANTON NELCON Steve</strong>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════════════
+   CONSTANTES
+══════════════════════════════════════════════════ */
+const WMO = {
+  0:['Ciel dégagé','☀️'], 1:['Peu nuageux','🌤️'], 2:['Partiellement nuageux','⛅'], 3:['Couvert','☁️'],
+  45:['Brouillard','🌫️'], 48:['Brouillard givrant','🌫️'],
+  51:['Bruine légère','🌦️'], 53:['Bruine modérée','🌦️'], 55:['Bruine dense','🌧️'],
+  61:['Pluie légère','🌧️'], 63:['Pluie modérée','🌧️'], 65:['Pluie forte','🌧️'],
+  71:['Neige légère','🌨️'], 73:['Neige modérée','❄️'], 75:['Neige forte','❄️'], 77:['Grésil','🌨️'],
+  80:['Averses légères','🌦️'], 81:['Averses modérées','🌧️'], 82:['Averses violentes','⛈️'],
+  85:['Averses neigeuses','🌨️'], 86:['Averses neigeuses fortes','❄️'],
+  95:['Orage','⛈️'], 96:['Orage avec grêle','⛈️'], 99:['Orage fort avec grêle','⛈️'],
+};
+const UV_LABELS = ['Faible','Modéré','Élevé','Très élevé','Extrême'];
+const UV_COLORS = ['#639922','#EF9F27','#D85A30','#D4537E','#993456'];
+const WIND_DIRS = ['N','NE','E','SE','S','SO','O','NO'];
+const DAY_NAMES = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+
+let charts = {};
+
+function wmo(code) { return WMO[code] || ['Inconnu','❓']; }
+function windDir(deg) { return WIND_DIRS[Math.round(deg / 45) % 8]; }
+function uvLevel(uv) {
+  if (uv <= 2) return 0; if (uv <= 5) return 1;
+  if (uv <= 7) return 2; if (uv <= 10) return 3; return 4;
+}
+
+/* ══════════════════════════════════════════════════
+   HORLOGE
+══════════════════════════════════════════════════ */
+let cityTimezone = 'Europe/Paris';
+let clockInterval = null;
+
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('fr-FR', { timeZone: cityTimezone });
+}
+updateClock();
+clockInterval = setInterval(updateClock, 1000);
+
+/* ══════════════════════════════════════════════════
+   RECHERCHE
+══════════════════════════════════════════════════ */
+document.getElementById('city-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') searchCity();
+});
+
+async function searchCity() {
+  const city = document.getElementById('city-input').value.trim();
+  if (!city) return;
+  setLoading('Localisation de ' + city + '...');
+  try {
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=fr&format=json`
+    );
+    const gd = await res.json();
+    if (!gd.results?.length) throw new Error('Ville introuvable. Essayez un nom plus précis.');
+    const loc = gd.results[0];
+    await loadWeather(loc.latitude, loc.longitude, loc.name, loc.country, loc.admin1 || '');
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   CHARGEMENT MÉTÉO
+══════════════════════════════════════════════════ */
+async function loadWeather(lat, lon, name, country, region) {
+  setLoading('Récupération des données météo...');
+  destroyCharts();
+
+  const params = [
+    `latitude=${lat}&longitude=${lon}`,
+    `current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code`,
+    `current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,visibility,uv_index,is_day,dew_point_2m`,
+    `hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,uv_index,relative_humidity_2m`,
+    `daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`,
+    `daily=wind_speed_10m_max,uv_index_max,sunrise,sunset,precipitation_hours`,
+    `timezone=auto&forecast_days=7&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm`,
+  ].join('&');
+
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+    if (!res.ok) throw new Error('Erreur API Open-Meteo');
+    const d = await res.json();
+    cityTimezone = d.timezone || 'UTC';
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = setInterval(updateClock, 1000);
+    updateClock();
+    renderDashboard(d, lat, lon, name, country, region);
+  } catch (e) {
+    showError('Impossible de charger les données : ' + e.message);
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   RENDU PRINCIPAL
+══════════════════════════════════════════════════ */
+function renderDashboard(d, lat, lon, name, country, region) {
+  const c = d.current;
+  const h = d.hourly;
+  const day = d.daily;
+
+  const temp       = Math.round(c.temperature_2m);
+  const feelsLike  = Math.round(c.apparent_temperature);
+  const humid      = Math.round(c.relative_humidity_2m);
+  const wind       = Math.round(c.wind_speed_10m);
+  const gusts      = Math.round(c.wind_gusts_10m);
+  const windDeg    = c.wind_direction_10m || 0;
+  const press      = Math.round(c.pressure_msl);
+  const cloud      = Math.round(c.cloud_cover);
+  const visKm      = c.visibility ? (c.visibility / 1000).toFixed(1) : '--';
+  const uv         = Math.round(c.uv_index || 0);
+  const uvLvl      = uvLevel(uv);
+  const precip     = (c.precipitation || 0).toFixed(1);
+  const dewPoint   = c.dew_point_2m ? Math.round(c.dew_point_2m) : '--';
+  const [wLabel, wIcon] = wmo(c.weather_code);
+
+  const tz = d.timezone || cityTimezone || 'UTC';
+  const sunrise = day.sunrise[0] ? new Date(day.sunrise[0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:tz}) : '--';
+  const sunset  = day.sunset[0]  ? new Date(day.sunset[0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:tz}) : '--';
+
+  const now = new Date();
+  /* Trouver l'heure courante dans le fuseau de la ville */
+  const nowLocalStr = now.toLocaleString('sv-SE', { timeZone: tz });
+  const nowLocal = new Date(nowLocalStr);
+  const nowIdx    = h.time.findIndex(t => new Date(t) >= nowLocal);
+  const startIdx  = Math.max(0, nowIdx);
+  const nextHours = Array.from({length: 24}, (_, i) => startIdx + i).filter(i => i < h.time.length);
+
+  const minAll = Math.min(...day.temperature_2m_min);
+  const maxAll = Math.max(...day.temperature_2m_max);
+
+  const pressTrend = press > 1020 ? 'Haute pression ↑' : press < 1000 ? 'Basse pression ↓' : 'Normale →';
+
+  /* Build HTML */
+  let html = `
+  <!-- ── HEADER ── -->
+  <div class="card grid-header" style="margin-bottom:16px">
+    <div>
+      <div class="city-name">${name}</div>
+      <div class="city-sub">${region ? region + ' · ' : ''}${country}</div>
+      <div class="coords">${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E</div>
+      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+        <span class="badge badge-blue">🕐 Heure locale : ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:tz})}</span>
+        ${c.is_day ? '<span class="badge badge-amber">☀️ Jour</span>' : '<span class="badge badge-blue">🌙 Nuit</span>'}
+      </div>
+    </div>
+    <div class="temp-display">
+      <div class="temp-main">${temp}°</div>
+      <div class="weather-desc">
+        <span>${wIcon} ${wLabel}</span>
+        <span style="color:var(--text3); font-size:11px">Ressenti ${feelsLike}°C</span>
+        <span style="color:var(--text3); font-size:11px">Point de rosée ${dewPoint}°C</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── METRICS GRID ── -->
+  <div class="grid-metrics">
+
+    <div class="metric-card">
+      <div class="metric-label">Humidité</div>
+      <div class="metric-value">${humid}<span class="metric-unit">%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${humid}%;background:var(--blue)"></div></div>
+      <div class="metric-sub">${humid > 70 ? 'Humide' : humid < 30 ? 'Sec' : 'Confortable'}</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Vent</div>
+      <div class="metric-value">${wind}<span class="metric-unit"> km/h</span></div>
+      <div class="metric-sub">${windDir(windDeg)} · Rafales ${gusts} km/h</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Pression</div>
+      <div class="metric-value">${press}<span class="metric-unit"> hPa</span></div>
+      <div class="metric-sub">${pressTrend}</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Visibilité</div>
+      <div class="metric-value">${visKm}<span class="metric-unit"> km</span></div>
+      <div class="metric-sub">${parseFloat(visKm) > 10 ? 'Excellente' : parseFloat(visKm) > 5 ? 'Bonne' : 'Réduite'}</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Nébulosité</div>
+      <div class="metric-value">${cloud}<span class="metric-unit">%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${cloud}%;background:var(--text3)"></div></div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Précipitations</div>
+      <div class="metric-value">${precip}<span class="metric-unit"> mm</span></div>
+      <div class="metric-sub">Dernière heure</div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Indice UV</div>
+      <div class="metric-value" style="color:${UV_COLORS[uvLvl]}">${uv} <span class="metric-unit">· ${UV_LABELS[uvLvl]}</span></div>
+      <div class="uv-scale">
+        ${UV_COLORS.map((col,i) => `<div class="uv-box" style="background:${col};opacity:${i<=uvLvl?1:0.2}"></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="metric-card">
+      <div class="metric-label">Point de rosée</div>
+      <div class="metric-value">${dewPoint}<span class="metric-unit"> °C</span></div>
+      <div class="metric-sub">${dewPoint !== '--' && dewPoint > 18 ? 'Inconfort humide' : 'Normal'}</div>
+    </div>
+
+  </div>
+
+  <!-- ── CHARTS ROW 1 ── -->
+  <div class="grid-charts">
+    <!-- Températures 24h -->
+    <div class="card">
+      <div class="section-title">Températures · 24 prochaines heures</div>
+      <div class="chart-wrap"><canvas id="chart-temp"></canvas></div>
+    </div>
+    <!-- Compass + Vent -->
+    <div class="card">
+      <div class="section-title">Direction du vent</div>
+      <div style="text-align:center; margin-bottom:4px">
+        <span style="font-size:11px;color:var(--text2)">${windDir(windDeg)} · ${wind} km/h</span>
+      </div>
+      <div class="compass-wrap">
+        <div class="compass">
+          <div class="compass-labels">
+            <span class="compass-n">N</span>
+            <span class="compass-s">S</span>
+            <span class="compass-e">E</span>
+            <span class="compass-o">O</span>
+          </div>
+          <div class="compass-arrow" id="compass-arrow"></div>
+          <div class="compass-dot"></div>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="metric-label">Rafales maximales</div>
+        <div class="metric-value">${gusts} <span class="metric-unit">km/h</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,Math.round(gusts/150*100))}%;background:var(--coral)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CHARTS ROW 2 ── -->
+  <div class="grid-bottom">
+    <!-- Probabilité de pluie -->
+    <div class="card">
+      <div class="section-title">Probabilité de pluie · 24h</div>
+      <div class="chart-wrap"><canvas id="chart-rain"></canvas></div>
+    </div>
+    <!-- Humidité horaire -->
+    <div class="card">
+      <div class="section-title">Humidité relative · 24h</div>
+      <div class="chart-wrap"><canvas id="chart-humid"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── VITESSE DU VENT HORAIRE ── -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-title">Vitesse du vent · 24 prochaines heures (km/h)</div>
+    <div class="chart-wrap-tall"><canvas id="chart-wind"></canvas></div>
+  </div>
+
+  <!-- ── HEURE PAR HEURE ── -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="section-title">Prévisions heure par heure</div>
+    <div class="hourly-scroll" id="hourly-scroll">
+      ${nextHours.map((i, idx) => {
+        const t     = new Date(h.time[i]);
+        const hr    = t.getHours().toString().padStart(2,'0') + 'h';
+        const [,ic] = wmo(h.weather_code[i]);
+        const tmp   = Math.round(h.temperature_2m[i]);
+        const rn    = Math.round(h.precipitation_probability[i] || 0);
+        const isNow = idx === 0;
+        return `<div class="hour-item${isNow?' now':''}">
+          <div class="hour-time">${isNow ? 'Maint.' : hr}</div>
+          <span class="hour-icon">${ic}</span>
+          <div class="hour-temp">${tmp}°</div>
+          <div class="hour-rain">${rn > 10 ? '💧'+rn+'%' : ''}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>
+
+  <!-- ── PRÉVISIONS 7 JOURS ── -->
+  <div class="grid-bottom">
+    <div class="card">
+      <div class="section-title">Prévisions 7 jours</div>
+      ${day.time.map((t, i) => {
+        const dt    = new Date(t);
+        const dname = i===0?'Auj.': i===1?'Dem.': DAY_NAMES[dt.getDay()];
+        const [,ic] = wmo(day.weather_code[i]);
+        const lo    = Math.round(day.temperature_2m_min[i]);
+        const hi    = Math.round(day.temperature_2m_max[i]);
+        const rn    = Math.round(day.precipitation_probability_max[i] || 0);
+        const wnd   = Math.round(day.wind_speed_10m_max[i]);
+        const barW  = maxAll > minAll ? Math.round(((hi - minAll)/(maxAll - minAll))*70 + 15) : 50;
+        return `<div class="daily-row">
+          <div class="daily-day">${dname}</div>
+          <div class="daily-icon">${ic}</div>
+          <div class="daily-range">
+            <span class="daily-min">${lo}°</span>
+            <div class="daily-bar-track" style="width:${barW}%"><div class="daily-bar-fill" style="width:100%"></div></div>
+            <span class="daily-max">${hi}°</span>
+          </div>
+          <div class="daily-extras">
+            ${rn > 0 ? `<span class="daily-rain">💧${rn}%</span>` : ''}
+            <span class="daily-wind">💨${wnd}</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <!-- ── LEVER / COUCHER + STATS SEMAINE ── -->
+    <div class="card">
+      <div class="section-title">Lever & coucher du soleil</div>
+      <div class="sun-row">
+        <div class="sun-item">
+          <div class="sun-label">Lever</div>
+          <div class="sun-val">🌅 ${sunrise}</div>
+        </div>
+        <div class="sun-item">
+          <div class="sun-label">Coucher</div>
+          <div class="sun-val">🌇 ${sunset}</div>
+        </div>
+      </div>
+
+      <div style="border-top:0.5px solid var(--border); margin: 16px 0; padding-top:16px">
+        <div class="section-title">Stats de la semaine</div>
+        <div style="display:flex; flex-direction:column; gap:10px">
+          <div class="metric-card" style="padding:12px">
+            <div class="metric-label">Température max. semaine</div>
+            <div class="metric-value" style="color:var(--coral)">${Math.round(maxAll)}°C</div>
+          </div>
+          <div class="metric-card" style="padding:12px">
+            <div class="metric-label">Température min. semaine</div>
+            <div class="metric-value" style="color:var(--blue)">${Math.round(minAll)}°C</div>
+          </div>
+          <div class="metric-card" style="padding:12px">
+            <div class="metric-label">Total précipitations</div>
+            <div class="metric-value">${day.precipitation_sum.reduce((a,b)=>a+b,0).toFixed(1)}<span class="metric-unit"> mm</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  `;
+
+  document.getElementById('content').innerHTML = html;
+  document.getElementById('error-zone').innerHTML = '';
+
+  /* Compass rotation */
+  document.getElementById('compass-arrow').style.transform = `rotate(${windDeg}deg)`;
+
+  /* Build charts */
+  const labels24  = nextHours.map(i => {
+    const t = new Date(h.time[i]);
+    return t.getHours().toString().padStart(2,'0') + 'h';
+  });
+  const temps24   = nextHours.map(i => Math.round(h.temperature_2m[i]));
+  const rains24   = nextHours.map(i => Math.round(h.precipitation_probability[i] || 0));
+  const humids24  = nextHours.map(i => Math.round(h.relative_humidity_2m[i]));
+  const winds24   = nextHours.map(i => Math.round(h.wind_speed_10m[i]));
+
+  const chartDefaults = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#9e9d98', font: { family: 'DM Mono', size: 10 } } },
+      y: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#9e9d98', font: { family: 'DM Mono', size: 10 } } },
+    },
+  };
+
+  /* Temperature chart */
+  charts.temp = new Chart(document.getElementById('chart-temp'), {
+    type: 'line',
+    data: {
+      labels: labels24,
+      datasets: [{
+        label: 'Température (°C)',
+        data: temps24,
+        borderColor: '#D85A30',
+        backgroundColor: 'rgba(216,90,48,0.08)',
+        borderWidth: 2,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+        tension: 0.4,
+        fill: true,
+      }],
+    },
+    options: { ...chartDefaults },
+  });
+
+  /* Rain probability chart */
+  charts.rain = new Chart(document.getElementById('chart-rain'), {
+    type: 'bar',
+    data: {
+      labels: labels24,
+      datasets: [{
+        label: 'Probabilité pluie (%)',
+        data: rains24,
+        backgroundColor: rains24.map(v => v > 50 ? 'rgba(55,138,221,0.7)' : 'rgba(55,138,221,0.25)'),
+        borderColor: '#378ADD',
+        borderWidth: 0.5,
+        borderRadius: 3,
+      }],
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        ...chartDefaults.scales,
+        y: { ...chartDefaults.scales.y, min: 0, max: 100, ticks: { ...chartDefaults.scales.y.ticks, callback: v => v + '%' } },
+      },
+    },
+  });
+
+  /* Humidity chart */
+  charts.humid = new Chart(document.getElementById('chart-humid'), {
+    type: 'line',
+    data: {
+      labels: labels24,
+      datasets: [{
+        label: 'Humidité (%)',
+        data: humids24,
+        borderColor: '#1D9E75',
+        backgroundColor: 'rgba(29,158,117,0.07)',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.4,
+        fill: true,
+      }],
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        ...chartDefaults.scales,
+        y: { ...chartDefaults.scales.y, min: 0, max: 100, ticks: { ...chartDefaults.scales.y.ticks, callback: v => v + '%' } },
+      },
+    },
+  });
+
+  /* Wind chart */
+  charts.wind = new Chart(document.getElementById('chart-wind'), {
+    type: 'line',
+    data: {
+      labels: labels24,
+      datasets: [{
+        label: 'Vent (km/h)',
+        data: winds24,
+        borderColor: '#BA7517',
+        backgroundColor: 'rgba(186,117,23,0.07)',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.3,
+        fill: true,
+      }],
+    },
+    options: { ...chartDefaults },
+  });
+
+}
+
+
+
+/* ══════════════════════════════════════════════════
+   UTILITAIRES
+══════════════════════════════════════════════════ */
+function setLoading(msg) {
+  document.getElementById('content').innerHTML =
+    `<div class="loading"><div class="loader"></div><br/>${msg}</div>`;
+}
+
+function showError(msg) {
+  document.getElementById('error-zone').innerHTML =
+    `<div class="error-box">⚠️ ${msg}</div>`;
+  document.getElementById('content').innerHTML = '';
+}
+
+function destroyCharts() {
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+}
+
+/* ══════════════════════════════════════════════════
+   DÉMARRAGE — Paris par défaut
+══════════════════════════════════════════════════ */
+loadWeather(48.8566, 2.3522, 'Paris', 'France', 'Île-de-France');
+</script>
+</body>
+</html>
